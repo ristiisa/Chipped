@@ -1,53 +1,85 @@
-import com.teamresourceful.utils.Platform
-import com.teamresourceful.utils.getPlatform
+// NeoForge-only build for Minecraft 26.3. Upstream builds common + fabric + neoforge with the Resourceful
+// Gradle plugins; this port compiles the common and neoforge sources as one ModDevGradle project.
 
 plugins {
     java
-    id("maven-publish")
-    alias(libs.plugins.resourceful.gradle)
-    alias(libs.plugins.resourceful.minecraft) apply false
+    id("net.neoforged.moddev") version "2.0.148"
 }
 
-subprojects {
-    apply(plugin = "maven-publish")
+val mcVersion = property("mc_version") as String
+val javaVersion = (property("java_version") as String).toInt()
 
-    val platform = getPlatform()
+group = property("group") as String
+version = "${property("version")}+$mcVersion"
+base.archivesName = "chipped-neoforge-$mcVersion"
 
-    when (platform) {
-        Platform.COMMON -> {
-            apply(plugin = "com.teamresourceful.plugins.minecraft-platform-common")
-            sourceSets.main.get().resources.srcDir("src/main/generated/resources")
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+}
+
+repositories {
+    maven("https://maven.teamresourceful.com/repository/maven-public/")
+    maven("https://maven.blamejared.com/")
+}
+
+sourceSets.main {
+    java.setSrcDirs(listOf("common/src/main/java", "neoforge/src/main/java"))
+    resources.setSrcDirs(listOf(
+        "common/src/main/resources", "common/src/main/generated/resources", "neoforge/src/main/resources"))
+}
+
+neoForge {
+    version = property("neoforge_version") as String
+
+    mods {
+        register("chipped") {
+            sourceSet(sourceSets.main.get())
         }
-        Platform.FABRIC -> apply(plugin = "com.teamresourceful.plugins.minecraft-platform-fabric")
-        Platform.NEOFORGE -> apply(plugin = "com.teamresourceful.plugins.minecraft-platform-neoforge")
     }
 
-    if (platform != Platform.COMMON) {
-        tasks.withType<JavaCompile> {
-            val serviceArgs = listOf(
-                "-Xplugin:ServicePlugin",
-                "--service-plugin-platform=$platform",
-            )
-
-            options.encoding = "UTF-8"
-            options.compilerArgs.add(serviceArgs.joinToString(separator = " "))
+    runs {
+        register("client") {
+            client()
+            gameDirectory = file("run/client")
+        }
+        // dev smoke test: joins run/client/saves/chippedtest directly
+        register("clientWorld") {
+            client()
+            gameDirectory = file("run/client")
+            programArguments.addAll("--quickPlaySingleplayer", "chippedtest")
+        }
+        register("server") {
+            server()
+            gameDirectory = file("run/server")
+            programArgument("--nogui")
         }
     }
+}
 
-    repositories {
-        mavenLocal()
-        maven("https://maven.blamejared.com/")
-    }
+dependencies {
+    implementation("com.teamresourceful.resourcefullib:resourcefullib-neoforge-$mcVersion:${property("resourcefullib_version")}")
+    implementation("earth.terrarium.athena:athena-neoforge-$mcVersion:${property("athena_version")}")
 
-    dependencies {
-        if (platform != Platform.COMMON) {
-            annotationProcessor(rootProject.libs.service.plugin)
-        }
+    compileOnly("mezz.jei:jei-$mcVersion-common-api:${property("jei_version")}")
+    runtimeOnly("mezz.jei:jei-$mcVersion-neoforge:${property("jei_version")}")
+}
 
-        implementation("com.teamresourceful.resourcefullib:resourcefullib-${platform.id}-26.1:${rootProject.libs.versions.resourceful.lib.get()}")
-        implementation("earth.terrarium.athena:athena-${platform.id}-26.1:${rootProject.libs.versions.athena.get()}")
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release = javaVersion
+    options.compilerArgs.addAll(listOf("-Xmaxerrs", "1000"))
+}
 
-        compileOnly("mezz.jei:jei-${rootProject.libs.versions.minecraft.get()}-${platform.id}-api:${rootProject.libs.versions.jei.get()}")
-        runtimeOnly("mezz.jei:jei-${rootProject.libs.versions.minecraft.get()}-${platform.id}:${rootProject.libs.versions.jei.get()}")
+tasks.jar {
+    isZip64 = true
+    exclude("**/ctm/*.png") // CTM source textures are not used at runtime (upstream excludes them too).
+    exclude(".cache/**")
+}
+
+tasks.processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude(".cache/**")
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand("version" to project.version)
     }
 }

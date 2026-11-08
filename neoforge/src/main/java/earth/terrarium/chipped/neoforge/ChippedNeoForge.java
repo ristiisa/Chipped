@@ -3,7 +3,7 @@ package earth.terrarium.chipped.neoforge;
 import com.teamresourceful.resourcefullib.common.registry.RegistryEntry;
 import earth.terrarium.chipped.Chipped;
 import earth.terrarium.chipped.common.registry.ModBlocks;
-import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.IModBusEvent;
@@ -15,7 +15,7 @@ public class ChippedNeoForge {
         Chipped.init();
 
         bus.addListener((BlockEntityTypeAddBlocksEvent event) -> {
-            ModBlocks.BARREL.stream().map(RegistryEntry::get).forEach(block -> event.modify(BlockEntityType.BARREL, block));
+            ModBlocks.BARREL.stream().map(RegistryEntry::get).forEach(block -> event.modify(BlockEntityTypes.BARREL, block));
         });
     }
 }

@@ -46,6 +46,12 @@ public class ScrollableLayout implements Layout {
     }
 
     @Override
+    public void removeChildren() {
+        this.container.children.clear();
+        this.content.removeChildren();
+    }
+
+    @Override
     public void visitChildren(Consumer<LayoutElement> visitor) {
         visitor.accept(this.container);
     }

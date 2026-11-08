@@ -12,6 +12,7 @@ public interface FakeLevelModelResolver {
     BlockModelRenderState resolve(BlockAndTintGetter level, BlockPos pos, BlockState state);
 
     static FakeLevelModelResolver create() {
-        throw new AssertionError("Platform service not implemented");
+        // Upstream fills this in with the Resourceful service javac plugin; the NeoForge-only port calls the impl directly.
+        return new FakeLevelModelResolverNeoForgeImpl();
     }
 }
